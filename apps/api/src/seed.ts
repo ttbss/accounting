@@ -1,37 +1,13 @@
+import {
+  DEFAULT_ACCOUNTS,
+  DEFAULT_EXPENSE_CATEGORIES,
+  DEFAULT_INCOME_CATEGORIES,
+  DEFAULT_SUBCATEGORIES,
+} from "@accounting/shared";
 import type { AppEnv, AuthUser } from "./env";
 
 const NEXT_REV = "(SELECT value FROM counters WHERE name = 'rev')";
 const BUMP_REV = "UPDATE counters SET value = value + 1 WHERE name = 'rev'";
-
-const DEFAULT_EXPENSE_CATEGORIES: [string, string][] = [
-  ["🍱", "餐飲"],
-  ["🚌", "交通"],
-  ["🛍️", "購物"],
-  ["🏠", "居住"],
-  ["💡", "水電網路"],
-  ["🎮", "娛樂"],
-  ["🏥", "醫療"],
-  ["📚", "學習"],
-  ["🎁", "人情"],
-  ["📦", "其他"],
-];
-
-const DEFAULT_INCOME_CATEGORIES: [string, string][] = [
-  ["💼", "薪資"],
-  ["🎉", "獎金"],
-  ["📈", "投資"],
-  ["💰", "其他收入"],
-];
-
-const DEFAULT_SUBCATEGORIES: Record<string, string[]> = {
-  餐飲: ["早餐", "午餐", "晚餐", "點心零嘴"],
-};
-
-const DEFAULT_ACCOUNTS: [string, string][] = [
-  ["現金", "cash"],
-  ["銀行帳戶", "bank"],
-  ["信用卡", "credit_card"],
-];
 
 /** 依 email 找到使用者，第一次登入時建立。 */
 export async function ensureUser(env: AppEnv, email: string): Promise<AuthUser> {

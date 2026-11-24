@@ -8,6 +8,7 @@
   ],
   "scripts": {
     "dev": "concurrently -k -n api,web -c blue,green \"npm run dev -w apps/api\" \"npm run dev -w apps/web\"",
+    "dev:drive": "concurrently -k -n api,web -c blue,green \"npm run dev -w apps/api\" \"npm run dev:drive -w apps/web\"",
     "build": "npm run build -w apps/web",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "db:migrate:local": "npm run db:migrate:local -w apps/api",

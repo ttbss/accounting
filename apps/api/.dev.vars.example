@@ -7,3 +7,11 @@ DEV_USER_EMAIL=dev@example.com
 # ACCESS_TEAM_DOMAIN=<你的團隊>.cloudflareaccess.com
 # ACCESS_AUD=<Access 應用程式的 Application Audience (AUD) Tag>
 # ALLOWED_EMAILS=<允許使用的 email，多個用逗號分隔>
+
+# ── 雲端硬碟版（npm run dev:drive）用的 Google 登入 ──
+# 到 Google Cloud Console 建立「OAuth 用戶端 ID（網頁應用程式）」，
+# 已授權的重新導向 URI 填 http://localhost:5173/auth/google/callback
+# GOOGLE_CLIENT_ID=<xxx.apps.googleusercontent.com>
+# GOOGLE_CLIENT_SECRET=<用戶端密鑰>
+# SESSION_SECRET=<一串夠長的亂數>
+# APP_ORIGIN=http://localhost:5173

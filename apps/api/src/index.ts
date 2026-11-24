@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { Ledger, MeResponse } from "@accounting/shared";
 import { getVerifiedEmail } from "./auth";
+import { googleAuth } from "./google";
 import { latestBackup, runBackup } from "./backup";
 import type { AppEnv, HonoEnv } from "./env";
 import { ensureDefaultLedger, ensureUser } from "./seed";
@@ -62,7 +63,9 @@ app.post("/backup", async (c) => {
 app.all("*", (c) => c.json({ error: "not found" }, 404));
 
 export default {
-  fetch: app.fetch,
+  // /auth/google/* 是雲端硬碟版的 Google 登入；其餘 /api/* 是 Cloudflare D1 版的後端
+  fetch: (req, env, ctx) =>
+    new URL(req.url).pathname.startsWith("/auth/") ? googleAuth.fetch(req, env, ctx) : app.fetch(req, env, ctx),
   async scheduled(_controller, env, ctx) {
     ctx.waitUntil(
       runBackup(env).then((r) =>

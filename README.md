@@ -73,6 +73,37 @@ npm run dev
 - **30 天內誤刪**：D1 Time Travel，`npx wrangler d1 time-travel restore accounting --timestamp=<時間>`
 - **從 R2 備份檔**：在 Cloudflare 後台下載 `daily/*.json.gz`，解壓後是每張資料表的 JSON。
 
+## 雲端硬碟版（原型）
+
+給其他人用的版本：用 Google 帳號登入，資料存在**使用者自己的** Google 雲端硬碟，
+Cloudflare 只放網頁和一個換 token 的小服務，不存任何帳務資料。
+
+- 登入：Worker 的 `/auth/google/*`（`apps/api/src/google.ts`）。refresh token 加密後放在 httpOnly cookie，伺服器不存。
+- 權限只要 `drive.file`：App 只看得到自己建立的檔案（非敏感權限，不需要 Google 的安全審查）。
+- 儲存：雲端硬碟「記帳本」資料夾裡，每台裝置一個 `device-<id>.json.gz`，內容是那台裝置看到的全部資料。
+  每台只寫自己的檔案，所以不會互相覆蓋；讀其他裝置的檔案時逐筆合併，`updated_at` 新的贏
+  （`apps/web/src/lib/driveSync.ts`、`lww.ts`）。
+- 用 `vite --mode drive` 開啟；本機資料庫和原本的版本分開（`accounting-drive`）。
+
+### 本機試用
+
+1. [Google Cloud Console](https://console.cloud.google.com/) 建一個專案，然後：
+   - 「API 和服務 → 程式庫」啟用 **Google Drive API**
+   - 「OAuth 同意畫面」：使用者類型選「外部」，把自己加進「測試使用者」
+   - 「憑證 → 建立憑證 → OAuth 用戶端 ID」：類型選「網頁應用程式」，
+     已授權的重新導向 URI 填 `http://localhost:5173/auth/google/callback`
+2. 把用戶端 ID 和密鑰加進 `apps/api/.dev.vars`（格式見 `.dev.vars.example`），再加一個 `SESSION_SECRET` 和
+   `APP_ORIGIN=http://localhost:5173`。
+3. `npm run dev:drive`，打開 http://localhost:5173 。
+
+### 還沒做
+
+- 正式部署（另一個 Worker / 網址、不能放在 Cloudflare Access 後面；OAuth 要發布成「正式版」，
+  測試模式最多 100 人，而且 refresh token 7 天就過期）
+- 清理舊裝置的檔案（重裝 App 會留下舊的 `device-*.json.gz`，不影響正確性，只是會多下載）
+- 和家人共用（要用 Google Picker 讓對方選取共用的資料夾）
+- 從原本的 Cloudflare 版搬資料過來
+
 ## 之後的功能
 
 - 和家人共用帳本（資料表已預留 `ledger_members`；加入新成員時要讓他從 cursor 0 重新同步）

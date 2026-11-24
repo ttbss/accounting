@@ -7,7 +7,9 @@
     "build": "tsc -p . && vite build",
     "preview": "vite preview",
     "icons": "pwa-assets-generator && pwa-assets-generator --config pwa-assets.maskable.config.ts",
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "dev:drive": "vite --host --mode drive",
+    "build:drive": "tsc -p . && vite build --mode drive"
   },
   "dependencies": {
     "dexie": "^4.4.7",

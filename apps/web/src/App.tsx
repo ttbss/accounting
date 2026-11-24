@@ -4,6 +4,7 @@ import type { Transaction } from "@accounting/shared";
 import { relogin } from "./lib/api";
 import { useBackLayer } from "./lib/back";
 import { getMeta, type Session } from "./lib/db";
+import { DRIVE_MODE } from "./lib/mode";
 import { type Period, type PeriodUnit, todayStr } from "./lib/format";
 import { startAutoSync, syncNow } from "./lib/sync";
 import { AccountDetailPage, AccountsListPage } from "./components/AccountsTab";
@@ -32,6 +33,7 @@ export function App() {
 /** 第一次開啟：要連上網路，向伺服器拿帳本和預設分類 */
 function FirstRun() {
   const state = useSyncState();
+  const [authError] = useState(readAuthError);
   return (
     <div className="center-screen">
       <img src="/icon.svg" alt="" />
@@ -41,6 +43,15 @@ function FirstRun() {
           <div>第一次使用需要連上網路</div>
           <button className="btn primary" onClick={() => void syncNow()}>
             重試
+          </button>
+        </>
+      ) : state.kind === "auth" && DRIVE_MODE ? (
+        <>
+          <div>用 Google 帳號登入</div>
+          <div className="muted">記帳資料會存在你自己的 Google 雲端硬碟「記帳本」資料夾</div>
+          {authError && <div className="muted">{authError}</div>}
+          <button className="btn primary" onClick={relogin}>
+            用 Google 登入
           </button>
         </>
       ) : state.kind === "auth" ? (
@@ -197,6 +208,18 @@ function Main({ session }: { session: Session }) {
       <ToastHost />
     </div>
   );
+}
+
+/** Google 登入失敗時，Worker 會把原因放在網址 ?auth_error= 帶回來 */
+function readAuthError(): string | null {
+  const url = new URL(window.location.href);
+  const code = url.searchParams.get("auth_error");
+  if (!code) return null;
+  url.searchParams.delete("auth_error");
+  window.history.replaceState(null, "", url);
+  if (code === "drive_scope") return "需要勾選「存取雲端硬碟」的權限才能使用，請再登入一次。";
+  if (code === "access_denied") return "已取消登入。";
+  return `登入失敗（${code}），請再試一次。`;
 }
 
 function loadPeriodUnit(): PeriodUnit {

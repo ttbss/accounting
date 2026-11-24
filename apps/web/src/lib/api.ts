@@ -1,4 +1,5 @@
 import type { MeResponse, PullResponse, PushRequest, PushResponse } from "@accounting/shared";
+import { DRIVE_MODE } from "./mode";
 
 /** 沒網路或伺服器連不到 */
 export class OfflineError extends Error {
@@ -43,7 +44,7 @@ export const api = {
   backupNow: () => request<{ ok: true; key: string; bytes: number; rows: number }>("/api/backup", { method: "POST" }),
 };
 
-/** 重新走一次 Cloudflare Access 登入（整頁跳轉，不經過 Service Worker 快取） */
+/** 重新登入（整頁跳轉，不經過 Service Worker 快取）：Cloudflare Access，或雲端硬碟版的 Google 登入 */
 export function relogin(): void {
-  window.location.href = "/api/login";
+  window.location.href = DRIVE_MODE ? "/auth/google/login" : "/api/login";
 }

@@ -2,6 +2,9 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
+// wrangler dev 的位址；同時跑兩份開發伺服器時可以用 API_PORT 換掉
+const apiTarget = `http://localhost:${process.env.API_PORT ?? 8787}`;
+
 export default defineConfig({
   plugins: [
     react(),
@@ -33,14 +36,16 @@ export default defineConfig({
         navigateFallback: "/index.html",
         // /api 一律走網路；/api/login 要讓 Cloudflare Access 有機會重新登入。
         // /cdn-cgi/access/authorized 是 Access 登入後寫 cookie 的回呼，被 SW 換成首頁就會登入迴圈。
-        navigateFallbackDenylist: [/^\/api\//, /^\/cdn-cgi\//],
+        // /auth 是雲端硬碟版的 Google 登入，也要走網路。
+        navigateFallbackDenylist: [/^\/api\//, /^\/auth\//, /^\/cdn-cgi\//],
       },
     }),
   ],
   server: {
     // 本機開發：/api 轉給 wrangler dev。changeOrigin 讓 Worker 看到 localhost，假登入才會生效。
     proxy: {
-      "/api": { target: "http://localhost:8787", changeOrigin: true },
+      "/api": { target: apiTarget, changeOrigin: true },
+      "/auth": { target: apiTarget, changeOrigin: true },
     },
   },
 });

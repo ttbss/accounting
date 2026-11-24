@@ -1,6 +1,8 @@
 import { MAX_PUSH_ROWS, type PullResponse } from "@accounting/shared";
 import { api, AuthExpiredError, OfflineError } from "./api";
 import { clearLocalData, db, getMeta, type Local, setMeta, SYNCED_TABLES } from "./db";
+import { driveSyncOnce } from "./driveSync";
+import { DRIVE_MODE } from "./mode";
 
 /**
  * 同步引擎：先推送本機改過的資料，再拉伺服器上的新資料。
@@ -61,9 +63,13 @@ export function requestSync(): void {
 async function runOnce(): Promise<void> {
   setState({ kind: "syncing" });
   try {
-    await ensureSession();
-    await pushAll();
-    await pullAll();
+    if (DRIVE_MODE) {
+      await driveSyncOnce();
+    } else {
+      await ensureSession();
+      await pushAll();
+      await pullAll();
+    }
     await setMeta("lastSyncAt", Date.now());
     setState({ kind: "idle" });
   } catch (err) {

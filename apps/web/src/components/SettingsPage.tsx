@@ -2,7 +2,11 @@ import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { api, AuthExpiredError, OfflineError, relogin } from "../lib/api";
 import { exportCsv } from "../lib/csv";
 import { usePendingCount } from "../lib/data";
-import type { Session } from "../lib/db";
+import { useLiveQuery } from "dexie-react-hooks";
+import { clearLocalData, getMeta, type Session } from "../lib/db";
+import { logout } from "../lib/drive";
+import { driveFolderUrl } from "../lib/driveSync";
+import { DRIVE_MODE } from "../lib/mode";
 import { relativeTime } from "../lib/format";
 import { syncNow } from "../lib/sync";
 import { loadTheme, saveTheme, type ThemePref } from "../lib/theme";
@@ -18,6 +22,7 @@ export function SettingsPage({ session, onOpen }: { session: Session; onOpen: (p
   const [backup, setBackup] = useState<{ uploaded: string; bytes: number } | null | "unknown">("unknown");
   const [backingUp, setBackingUp] = useState(false);
   const [theme, setTheme] = useState<ThemePref>(loadTheme);
+  const driveMeta = useLiveQuery(() => (DRIVE_MODE ? getMeta("drive") : undefined));
 
   const loadBackup = useCallback(async () => {
     try {
@@ -29,8 +34,19 @@ export function SettingsPage({ session, onOpen }: { session: Session; onOpen: (p
   }, []);
 
   useEffect(() => {
-    void loadBackup();
+    if (!DRIVE_MODE) void loadBackup();
   }, [loadBackup]);
+
+  async function onLogout() {
+    const warn =
+      pending > 0
+        ? `還有 ${pending} 筆沒同步到雲端硬碟，登出後會遺失。確定要登出嗎？`
+        : "登出後，這台裝置上的資料會清除（雲端硬碟裡的不受影響）。確定要登出嗎？";
+    if (!window.confirm(warn)) return;
+    await logout();
+    await clearLocalData();
+    window.location.reload();
+  }
 
   async function backupNow() {
     setBackingUp(true);
@@ -85,8 +101,18 @@ export function SettingsPage({ session, onOpen }: { session: Session; onOpen: (p
         </div>
       </div>
 
-      <div className="section-title">雲端備份</div>
+      <div className="section-title">{DRIVE_MODE ? "資料儲存" : "雲端備份"}</div>
       <div className="card list">
+        {DRIVE_MODE ? (
+          <a className="list-row" href={driveMeta ? driveFolderUrl(driveMeta.folderId) : undefined} target="_blank" rel="noreferrer">
+            <RowBadge icon={<IconCloud />} />
+            <div className="grow">
+              <div>Google 雲端硬碟「記帳本」資料夾</div>
+              <div className="sub">資料只存在你自己的雲端硬碟，雲端硬碟會保留檔案的歷史版本</div>
+            </div>
+            <span className="chev">›</span>
+          </a>
+        ) : (
         <div className="list-row">
           <RowBadge icon={<IconCloud />} />
           <div className="grow">
@@ -103,6 +129,7 @@ export function SettingsPage({ session, onOpen }: { session: Session; onOpen: (p
             {backingUp ? "備份中…" : "立即備份"}
           </button>
         </div>
+        )}
         <button className="list-row" onClick={onExport}>
           <RowBadge icon={<IconDownload />} />
           <div className="grow">
@@ -155,6 +182,13 @@ export function SettingsPage({ session, onOpen }: { session: Session; onOpen: (p
           <span className="grow">登入身分</span>
           <span className="value ellipsis">{session.email}</span>
         </div>
+        {DRIVE_MODE && (
+          <button className="list-row" onClick={onLogout}>
+            <RowBadge icon={<IconUser />} />
+            <span className="grow">登出</span>
+            <span className="chev">›</span>
+          </button>
+        )}
       </div>
     </div>
   );
