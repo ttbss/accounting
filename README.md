@@ -83,6 +83,8 @@ Cloudflare 只放網頁和一個換 token 的小服務，不存任何帳務資�
 - 儲存：雲端硬碟「記帳本」資料夾裡，每台裝置一個 `device-<id>.json.gz`，內容是那台裝置看到的全部資料。
   每台只寫自己的檔案，所以不會互相覆蓋；讀其他裝置的檔案時逐筆合併，`updated_at` 新的贏
   （`apps/web/src/lib/driveSync.ts`、`lww.ts`）。
+- 舊裝置的檔案（重裝 App、重新登入後留下的）：超過 30 天沒更新、內容也都合併過了，就丟到雲端硬碟的垃圾桶
+  （一天最多清一次，垃圾桶裡 30 天內可以還原；`driveCleanup.ts`）。
 - 用 `vite --mode drive` 開啟；本機資料庫和原本的版本分開（`accounting-drive`）。
 
 ### 本機試用
@@ -100,7 +102,6 @@ Cloudflare 只放網頁和一個換 token 的小服務，不存任何帳務資�
 
 - 正式部署（另一個 Worker / 網址、不能放在 Cloudflare Access 後面；OAuth 要發布成「正式版」，
   測試模式最多 100 人，而且 refresh token 7 天就過期）
-- 清理舊裝置的檔案（重裝 App 會留下舊的 `device-*.json.gz`，不影響正確性，只是會多下載）
 - 和家人共用（要用 Google Picker 讓對方選取共用的資料夾）
 - 從原本的 Cloudflare 版搬資料過來
 

@@ -144,6 +144,20 @@ export async function createFile(
   return (await res.json()) as DriveFile;
 }
 
+export async function getFile(fileId: string): Promise<DriveFile> {
+  const res = await driveFetch(`${API}/files/${encodeURIComponent(fileId)}?fields=${FILE_FIELDS}`);
+  return (await res.json()) as DriveFile;
+}
+
+/** 丟到垃圾桶（不是永久刪除：雲端硬碟會保留 30 天，可以還原） */
+export async function trashFile(fileId: string): Promise<void> {
+  await driveFetch(`${API}/files/${encodeURIComponent(fileId)}?fields=id`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ trashed: true }),
+  });
+}
+
 /** 覆寫檔案內容 */
 export async function updateFile(fileId: string, content: Blob): Promise<DriveFile> {
   const res = await driveFetch(`${UPLOAD}/files/${encodeURIComponent(fileId)}?uploadType=media&fields=${FILE_FIELDS}`, {
