@@ -10,9 +10,9 @@ import {
   useMerchants,
   useNoteSuggestions,
 } from "../lib/data";
-import { useBackLayer } from "../lib/back";
 import { getMeta, setMeta } from "../lib/db";
 import { amountToInput, formatMoney, parseAmount, parseBalance, nowTimeStr, todayStr } from "../lib/format";
+import { MerchantPicker } from "./MerchantPicker";
 import { Segmented, Sheet, toast } from "./ui";
 
 export function TransactionSheet({
@@ -44,9 +44,8 @@ export function TransactionSheet({
   const [merchant, setMerchant] = useState("");
   /** true = 店家是自動帶入的（新增時），換子分類會跟著換；使用者自己改過就不再自動帶 */
   const [merchantAuto, setMerchantAuto] = useState(!editing);
-  const [browsing, setBrowsing] = useState(false);
-  // 店家清單打開時，按返回先收起清單
-  useBackLayer(browsing, () => setBrowsing(false));
+  /** 選店家的對話框開著 */
+  const [picking, setPicking] = useState(false);
   const [date, setDate] = useState(editing?.date ?? todayStr());
   // 新的一筆預設現在時間；舊紀錄沒有時間就留空
   const [time, setTime] = useState(editing ? (editing.time ?? "") : nowTimeStr());
@@ -68,16 +67,11 @@ export function TransactionSheet({
     (a) => a.deleted_at === null || a.id === accountId || (isTransfer && a.id === toAccountId),
   );
   const merchants = useMerchants(ledgerId);
-  const merchantNames = (merchants?.list ?? []).map((m) => m.name);
-  // 瀏覽店家時：這個（子）分類用過的店家排最前面，依最近在這個分類用的順序
-  const categoryMerchantNames = categoryId
-    ? (merchants?.byCategory.get(categoryId) ?? []).flatMap((id) => merchants?.byId.get(id)?.name ?? [])
-    : [];
   const typedMerchant = merchant.trim();
-  const merchantSuggestions =
-    !merchantAuto && typedMerchant && !browsing
-      ? merchantNames.filter((m) => m !== typedMerchant && m.includes(typedMerchant)).slice(0, 12)
-      : [];
+  /** 選的是清單裡還沒有的店家（存檔時才會新增） */
+  const newMerchant =
+    !!typedMerchant && !!merchants && !merchants.list.some((m) => m.name === typedMerchant) &&
+    !(editing?.merchant_id && merchants.byId.get(editing.merchant_id)?.name === typedMerchant);
 
   // 編輯時：店家清單載入後填入這筆的店家名稱
   const [merchantLoaded, setMerchantLoaded] = useState(false);
@@ -134,7 +128,7 @@ export function TransactionSheet({
   function chooseMerchant(m: string) {
     setMerchant(m);
     setMerchantAuto(false);
-    setBrowsing(false);
+    setPicking(false);
   }
 
   async function addSub() {
@@ -303,50 +297,33 @@ export function TransactionSheet({
           <div className="field">
             <span className="label">店家（選填）</span>
             <div className="merchant-input">
-              <input
-                className="input"
-                maxLength={100}
-                autoComplete="off"
-                placeholder="例如：全家、八方雲集"
-                value={merchant}
-                onChange={(e) => {
-                  setMerchant(e.target.value);
-                  setMerchantAuto(false);
-                }}
-              />
-              {merchant && (
+              <button
+                type="button"
+                className={`input merchant-field${typedMerchant ? "" : " placeholder"}`}
+                aria-haspopup="dialog"
+                disabled={!merchants}
+                onClick={() => setPicking(true)}
+              >
+                {typedMerchant || "例如：全家、八方雲集"}
+              </button>
+              {typedMerchant && (
                 <button type="button" className="icon-btn" aria-label="清除店家" onClick={() => chooseMerchant("")}>
                   ×
                 </button>
               )}
-              <button
-                type="button"
-                className="btn small"
-                aria-expanded={browsing}
-                onClick={() => setBrowsing((b) => !b)}
-              >
-                {browsing ? "收起" : "瀏覽"}
-              </button>
             </div>
-            {merchantAuto && merchant && selected && (
+            {merchantAuto && typedMerchant && selected && (
               <div className="muted field-hint">上次在「{selected.name}」用的店家</div>
             )}
-            {merchantSuggestions.length > 0 && (
-              <div className="suggest-row" style={{ margin: "8px 0 0" }} aria-label="用過的店家">
-                {merchantSuggestions.map((m) => (
-                  <button key={m} type="button" className="suggest" onClick={() => chooseMerchant(m)}>
-                    {m}
-                  </button>
-                ))}
-              </div>
-            )}
-            {browsing && (
-              <MerchantBrowser
-                all={merchantNames}
-                recent={categoryMerchantNames}
-                recentLabel={selected?.name}
+            {newMerchant && <div className="muted field-hint">新店家，存檔時會加進店家清單</div>}
+            {picking && merchants && (
+              <MerchantPicker
+                merchants={merchants}
+                categoryId={categoryId}
+                categoryLabel={selected?.name}
                 current={merchant}
                 onPick={chooseMerchant}
+                onClose={() => setPicking(false)}
               />
             )}
           </div>
@@ -483,74 +460,5 @@ function TransferFields({
       </label>
       {summary && <div className="transfer-summary">{summary}</div>}
     </>
-  );
-}
-
-/**
- * 所有用過的店家，可以搜尋。
- * 選了分類時，在這個（子）分類用過的店家排最前面（最近用的在上面），其他店家接在後面（最近用過的在上面）。
- */
-function MerchantBrowser({
-  all,
-  recent,
-  recentLabel,
-  current,
-  onPick,
-}: {
-  all: string[];
-  /** 這個分類用過的店家，最近的在前面 */
-  recent: string[];
-  recentLabel?: string;
-  current: string;
-  onPick: (m: string) => void;
-}) {
-  const [q, setQ] = useState("");
-  const match = (m: string) => !q.trim() || m.includes(q.trim());
-  const recentSet = new Set(recent);
-  const top = recent.filter(match);
-  const rest = all.filter((m) => !recentSet.has(m) && match(m));
-  const option = (m: string) => (
-    <button
-      key={m}
-      type="button"
-      role="option"
-      aria-selected={m === current.trim()}
-      className="merchant-option"
-      onClick={() => onPick(m)}
-    >
-      {m}
-    </button>
-  );
-  return (
-    <div className="merchant-browser">
-      {all.length === 0 ? (
-        <div className="muted merchant-empty">還沒有店家。在上面輸入店家名稱，存檔後就會加進店家清單；也可以到「設定 → 店家」管理。</div>
-      ) : (
-        <>
-          <input
-            className="input"
-            placeholder={`搜尋 ${all.length} 個店家`}
-            value={q}
-            autoComplete="off"
-            onChange={(e) => setQ(e.target.value)}
-          />
-          <div className="merchant-list" role="listbox" aria-label="用過的店家">
-            {top.length > 0 && (
-              <div className="merchant-group" role="presentation">
-                {recentLabel ? `在「${recentLabel}」用過` : "這個分類用過"}
-              </div>
-            )}
-            {top.map(option)}
-            {top.length > 0 && rest.length > 0 && (
-              <div className="merchant-group" role="presentation">
-                其他店家
-              </div>
-            )}
-            {rest.map(option)}
-            {top.length + rest.length === 0 && <div className="muted merchant-empty">找不到「{q.trim()}」</div>}
-          </div>
-        </>
-      )}
-    </div>
   );
 }

@@ -1500,28 +1500,78 @@ select.input {
   min-width: 0;
 }
 
-.merchant-input .btn.small {
-  flex: none;
-  min-height: 48px;
-  border-radius: var(--r-md);
+/* 看起來像輸入框，點了打開選店家的對話框 */
+.merchant-field {
+  text-align: left;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.merchant-browser {
+.merchant-field.placeholder {
+  color: var(--muted);
+}
+
+/* ── 置中的對話框（放在畫面上方，手機鍵盤跳出來也不會蓋到） ── */
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--backdrop);
+  z-index: 60;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: calc(var(--safe-top) + 6dvh) var(--sp-4) var(--sp-4);
+  animation: fade 0.15s ease-out;
+}
+
+.dialog {
+  width: 100%;
+  max-width: 480px;
+  max-height: min(600px, 82dvh);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  border-radius: var(--r-xl);
+  box-shadow: var(--shadow-bar);
+  padding: 0 var(--sp-4) var(--sp-3);
+  animation: pop-in 0.18s var(--ease);
+}
+
+.dialog-head {
+  position: static;
+  flex: none;
+  background: none;
+}
+
+@keyframes pop-in {
+  from {
+    transform: translateY(-12px) scale(0.98);
+    opacity: 0;
+  }
+}
+
+.merchant-dialog > .input {
+  flex: none;
+}
+
+.merchant-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   margin-top: var(--sp-2);
-  padding: var(--sp-2);
+  padding: var(--sp-1);
   border: 1px solid var(--border);
   border-radius: var(--r-md);
   background: var(--surface);
 }
 
-.merchant-list {
-  max-height: 240px;
-  overflow-y: auto;
-  margin-top: 6px;
-}
-
 .merchant-option {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
   width: 100%;
   border: 0;
   border-radius: var(--r-xs);
@@ -1539,6 +1589,42 @@ select.input {
 .merchant-option:active,
 .merchant-option[aria-selected="true"] {
   background: var(--accent-soft);
+}
+
+/* 按 Enter 會選的那一個 */
+.merchant-option[data-active] {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.merchant-option-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.merchant-option-date {
+  flex: none;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.merchant-create {
+  color: var(--accent);
+  font-weight: var(--fw-semibold);
+}
+
+.merchant-create-plus {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  font-size: var(--fs-sm);
 }
 
 .merchant-group {
