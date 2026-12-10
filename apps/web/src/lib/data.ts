@@ -329,8 +329,10 @@ export interface MerchantInfo {
   byId: Map<string, Merchant>;
   /** 每個分類（含子分類）上次用的店家 id（只算未刪除的店家） */
   lastByCategory: Map<string, string>;
-  /** 每個分類（含子分類）用過的店家 id，最近用過的在前面（只算未刪除的店家） */
+  /** 每個分類（含子分類）用過的店家 id，記帳日期最近的在前面（只算未刪除的店家） */
   byCategory: Map<string, string[]>;
+  /** 分類 → 店家 id → 在這個分類最後一次記帳的日期 */
+  lastDateInCategory: Map<string, Map<string, string>>;
   stats: Map<string, MerchantStats>;
 }
 
@@ -342,8 +344,10 @@ export function useMerchants(ledgerId: string): MerchantInfo | undefined {
     ]);
     const byId = new Map(merchants.map((m) => [m.id, m as Merchant]));
     const stats = new Map<string, MerchantStats>();
-    /** 分類 → 店家 → 在這個分類最後一次用的時間 */
-    const usedInCategory = new Map<string, Map<string, number>>();
+    /** 分類 → 店家 → 在這個分類最後一次記帳的日期時間（同一天沒填時間的，用最後修改時間分先後） */
+    type Use = { date: string; key: string; updated: number };
+    const later = (a: Use, b: Use) => a.key > b.key || (a.key === b.key && a.updated > b.updated);
+    const usedInCategory = new Map<string, Map<string, Use>>();
     for (const t of rows) {
       if (t.deleted_at !== null || !t.merchant_id) continue;
       const s = stats.get(t.merchant_id) ?? { count: 0, expense: 0, income: 0, lastUsed: 0, lastDate: "" };
@@ -355,8 +359,10 @@ export function useMerchants(ledgerId: string): MerchantInfo | undefined {
       stats.set(t.merchant_id, s);
       const m = byId.get(t.merchant_id);
       if (t.category_id && m && m.deleted_at === null) {
-        const used = usedInCategory.get(t.category_id) ?? new Map<string, number>();
-        used.set(t.merchant_id, Math.max(used.get(t.merchant_id) ?? 0, t.updated_at));
+        const used = usedInCategory.get(t.category_id) ?? new Map<string, Use>();
+        const use: Use = { date: t.date, key: `${t.date} ${t.time ?? ""}`, updated: t.updated_at };
+        const prev = used.get(t.merchant_id);
+        if (!prev || later(use, prev)) used.set(t.merchant_id, use);
         usedInCategory.set(t.category_id, used);
       }
     }
@@ -367,13 +373,20 @@ export function useMerchants(ledgerId: string): MerchantInfo | undefined {
           (stats.get(b.id)?.lastUsed ?? 0) - (stats.get(a.id)?.lastUsed ?? 0) || b.created_at - a.created_at,
       );
     const byCategory = new Map(
-      [...usedInCategory].map(([cat, used]) => [cat, [...used].sort((a, b) => b[1] - a[1]).map(([id]) => id)]),
+      [...usedInCategory].map(([cat, used]) => [
+        cat,
+        [...used].sort((a, b) => (later(a[1], b[1]) ? -1 : later(b[1], a[1]) ? 1 : 0)).map(([id]) => id),
+      ]),
+    );
+    const lastDateInCategory = new Map(
+      [...usedInCategory].map(([cat, used]) => [cat, new Map([...used].map(([id, u]) => [id, u.date]))]),
     );
     return {
       list,
       byId,
       lastByCategory: new Map([...byCategory].map(([cat, ids]) => [cat, ids[0]!])),
       byCategory,
+      lastDateInCategory,
       stats,
     };
   }, [ledgerId]);
