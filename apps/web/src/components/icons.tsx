@@ -79,6 +79,43 @@ export const IconUpload = () => (
   </Svg>
 );
 
+/** 試算表（匯出 CSV） */
+export const IconSheet = () => (
+  <Svg size={20}>
+    <rect x="4" y="4" width="16" height="16" rx="2.5" />
+    <path d="M4 9.5h16M4 14.5h16M10 9.5V20" />
+  </Svg>
+);
+
+/** 封存箱（匯出全部資料） */
+export const IconArchive = () => (
+  <Svg size={20}>
+    <rect x="3.5" y="4.5" width="17" height="4.5" rx="1.2" />
+    <path d="M5 9v9a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 18V9M10 13h4" />
+  </Svg>
+);
+
+/** 外觀（半邊亮半邊暗的圓） */
+export const IconTheme = () => (
+  <Svg size={20}>
+    <circle cx="12" cy="12" r="8" />
+    <path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none" />
+  </Svg>
+);
+
+export const IconLogout = () => (
+  <Svg size={20}>
+    <path d="M14 4h3.5A1.5 1.5 0 0 1 19 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14M10 8l-4 4 4 4M6 12h9" />
+  </Svg>
+);
+
+/** 開新視窗 */
+export const IconExternal = () => (
+  <Svg size={16}>
+    <path d="M14 5h5v5M19 5l-8 8M17 14v4a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 5 18V8.5A1.5 1.5 0 0 1 6.5 7H10" />
+  </Svg>
+);
+
 export const IconTag = () => (
   <Svg size={20}>
     <path d="M3 12V4h8l9 9-8 8z" />

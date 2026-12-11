@@ -3,7 +3,7 @@ import { api, AuthExpiredError, OfflineError, relogin } from "../lib/api";
 import { exportCsv } from "../lib/csv";
 import { usePendingCount } from "../lib/data";
 import { useLiveQuery } from "dexie-react-hooks";
-import { clearLocalData, getMeta, type Session } from "../lib/db";
+import { clearLocalData, db, getMeta, type Session } from "../lib/db";
 import { logout } from "../lib/drive";
 import { driveFolderUrl } from "../lib/driveSync";
 import { applyImport, exportLedgerFile, prepareImport } from "../lib/ledgerFile";
@@ -12,7 +12,19 @@ import { DRIVE_MODE } from "../lib/mode";
 import { relativeTime } from "../lib/format";
 import { syncNow } from "../lib/sync";
 import { loadTheme, saveTheme, type ThemePref } from "../lib/theme";
-import { IconCloud, IconDownload, IconStore, IconSync, IconTag, IconUpload, IconUser, IconWallet } from "./icons";
+import {
+  IconArchive,
+  IconCloud,
+  IconExternal,
+  IconLogout,
+  IconSheet,
+  IconStore,
+  IconSync,
+  IconTag,
+  IconTheme,
+  IconUpload,
+  IconWallet,
+} from "./icons";
 import { Segmented, toast, useLastSyncAt, useSyncState, useTick } from "./ui";
 
 export function SettingsPage({ session, onOpen }: { session: Session; onOpen: (p: "categories" | "accounts" | "merchants") => void }) {
@@ -25,6 +37,16 @@ export function SettingsPage({ session, onOpen }: { session: Session; onOpen: (p
   const [backingUp, setBackingUp] = useState(false);
   const [theme, setTheme] = useState<ThemePref>(loadTheme);
   const driveMeta = useLiveQuery(() => (DRIVE_MODE ? getMeta("drive") : undefined));
+  // 管理清單右邊顯示的數量（不含已刪除的）
+  const counts = useLiveQuery(async () => {
+    const alive = (rows: { deleted_at: number | null }[]) => rows.filter((r) => r.deleted_at === null).length;
+    const [categories, accounts, merchants] = await Promise.all([
+      db.categories.where("ledger_id").equals(session.ledgerId).toArray(),
+      db.accounts.where("ledger_id").equals(session.ledgerId).toArray(),
+      db.merchants.where("ledger_id").equals(session.ledgerId).toArray(),
+    ]);
+    return { categories: alive(categories), accounts: alive(accounts), merchants: alive(merchants) };
+  }, [session.ledgerId]);
 
   const loadBackup = useCallback(async () => {
     try {
@@ -107,93 +129,90 @@ export function SettingsPage({ session, onOpen }: { session: Session; onOpen: (p
     }
   }
 
-  let syncText = lastSyncAt ? `上次同步：${relativeTime(lastSyncAt)}` : "尚未同步";
-  if (state.kind === "syncing") syncText = "同步中…";
-  if (state.kind === "offline") syncText = "目前離線，有網路時會自動同步";
-  if (state.kind === "auth") syncText = "登入已過期";
-  if (state.kind === "error") syncText = `同步失敗：${state.message}`;
+
+  const sync = syncStatus(state, pending, lastSyncAt);
 
   return (
-    <div className="page">
+    <div className="page settings">
       <header className="page-header">
         <h1 className="page-title">設定</h1>
       </header>
 
-      <div className="section-title">同步</div>
-      <div className="card list">
-        <div className="list-row">
-          <RowBadge icon={<IconSync />} />
+      <section className="card profile-card">
+        <div className="profile-main">
+          <span className="avatar" aria-hidden>
+            {session.email.slice(0, 1).toUpperCase()}
+          </span>
           <div className="grow">
-            <div>{syncText}</div>
-            <div className="sub">{pending > 0 ? `${pending} 筆還沒同步到雲端` : "所有資料都已在雲端"}</div>
+            <div className="profile-email ellipsis">{session.email}</div>
+            <div className="profile-sub">{DRIVE_MODE ? "Google 帳號・資料存在你的雲端硬碟" : "資料存在 Cloudflare，每天自動備份"}</div>
+          </div>
+        </div>
+        <div className="profile-sync">
+          <span className="status-dot" data-tone={sync.tone} aria-hidden />
+          <div className="grow">
+            <div className="status-title">{sync.title}</div>
+            <div className="sub ellipsis">{sync.detail}</div>
           </div>
           {state.kind === "auth" ? (
             <button className="btn small primary" onClick={relogin}>
               重新登入
             </button>
           ) : (
-            <button className="btn small" disabled={state.kind === "syncing"} onClick={() => void syncNow()}>
-              立即同步
+            <button
+              className={`round-btn${state.kind === "syncing" ? " spinning" : ""}`}
+              disabled={state.kind === "syncing"}
+              onClick={() => void syncNow()}
+              aria-label="立即同步"
+            >
+              <IconSync />
             </button>
           )}
         </div>
-      </div>
+      </section>
 
-      <div className="section-title">{DRIVE_MODE ? "資料儲存" : "雲端備份"}</div>
+      <div className="section-title">資料</div>
       <div className="card list">
         {DRIVE_MODE ? (
-          <a className="list-row" href={driveMeta ? driveFolderUrl(driveMeta.folderId) : undefined} target="_blank" rel="noreferrer">
-            <RowBadge icon={<IconCloud />} />
-            <div className="grow">
-              <div>Google 雲端硬碟「記帳本」資料夾</div>
-              <div className="sub">資料只存在你自己的雲端硬碟，雲端硬碟會保留檔案的歷史版本</div>
-            </div>
-            <span className="chev">›</span>
-          </a>
+          <SettingRow
+            icon={<IconCloud />}
+            tone="blue"
+            title="雲端硬碟資料夾"
+            sub="資料只存在你自己的雲端硬碟"
+            href={driveMeta ? driveFolderUrl(driveMeta.folderId) : undefined}
+            right={<span className="chev-icon"><IconExternal /></span>}
+          />
         ) : (
-        <div className="list-row">
-          <RowBadge icon={<IconCloud />} />
-          <div className="grow">
-            <div>
-              {backup === "unknown"
+          <SettingRow
+            icon={<IconCloud />}
+            tone="blue"
+            title="雲端備份"
+            sub={
+              backup === "unknown"
                 ? "連上網路後可查看"
                 : backup
-                  ? `最近備份：${relativeTime(Date.parse(backup.uploaded))}`
-                  : "還沒有備份"}
-            </div>
-            <div className="sub">每天凌晨 2 點自動備份，保留 30 天，每月另存一份</div>
-          </div>
-          <button className="btn small" disabled={backingUp} onClick={backupNow}>
-            {backingUp ? "備份中…" : "立即備份"}
-          </button>
-        </div>
+                  ? `上次備份：${relativeTime(Date.parse(backup.uploaded))}`
+                  : "還沒有備份"
+            }
+            right={
+              <button className="btn small" disabled={backingUp} onClick={backupNow}>
+                {backingUp ? "備份中…" : "立即備份"}
+              </button>
+            }
+          />
         )}
-        <button className="list-row" onClick={onExport}>
-          <RowBadge icon={<IconDownload />} />
-          <div className="grow">
-            <div>匯出 CSV</div>
-            <div className="sub">所有記帳紀錄，可用 Excel 開啟</div>
-          </div>
-          <span className="chev">›</span>
-        </button>
+        <SettingRow icon={<IconSheet />} tone="green" title="匯出 CSV" sub="所有記帳紀錄，可用 Excel 開啟" onClick={onExport} />
         {DRIVE_MODE ? (
-          <button className="list-row" disabled={importing} onClick={() => importInput.current?.click()}>
-            <RowBadge icon={<IconUpload />} />
-            <div className="grow">
-              <div>{importing ? "匯入中…" : "從原本的版本匯入"}</div>
-              <div className="sub">選「匯出全部資料」的檔案，或 Cloudflare 的備份檔（.json.gz）</div>
-            </div>
-            <span className="chev">›</span>
-          </button>
+          <SettingRow
+            icon={<IconUpload />}
+            tone="teal"
+            title={importing ? "匯入中…" : "從原本的版本匯入"}
+            sub="匯出的資料檔或 Cloudflare 備份檔"
+            disabled={importing}
+            onClick={() => importInput.current?.click()}
+          />
         ) : (
-          <button className="list-row" onClick={onExportAll}>
-            <RowBadge icon={<IconDownload />} />
-            <div className="grow">
-              <div>匯出全部資料</div>
-              <div className="sub">記帳、分類、帳戶和店家（JSON），可以搬到雲端硬碟版</div>
-            </div>
-            <span className="chev">›</span>
-          </button>
+          <SettingRow icon={<IconArchive />} tone="teal" title="匯出全部資料" sub="可以搬到雲端硬碟版" onClick={onExportAll} />
         )}
       </div>
       {DRIVE_MODE && (
@@ -202,67 +221,124 @@ export function SettingsPage({ session, onOpen }: { session: Session; onOpen: (p
 
       <div className="section-title">管理</div>
       <div className="card list">
-        <button className="list-row" onClick={() => onOpen("categories")}>
-          <RowBadge icon={<IconTag />} />
-          <span className="grow">分類</span>
-          <span className="chev">›</span>
-        </button>
-        <button className="list-row" onClick={() => onOpen("accounts")}>
-          <RowBadge icon={<IconWallet />} />
-          <span className="grow">帳戶</span>
-          <span className="chev">›</span>
-        </button>
-        <button className="list-row" onClick={() => onOpen("merchants")}>
-          <RowBadge icon={<IconStore />} />
-          <span className="grow">店家</span>
-          <span className="chev">›</span>
-        </button>
+        <SettingRow icon={<IconTag />} tone="orange" title="分類" value={counts?.categories} onClick={() => onOpen("categories")} />
+        <SettingRow icon={<IconWallet />} tone="yellow" title="帳戶" value={counts?.accounts} onClick={() => onOpen("accounts")} />
+        <SettingRow icon={<IconStore />} tone="pink" title="店家" value={counts?.merchants} onClick={() => onOpen("merchants")} />
       </div>
 
       <div className="section-title">外觀</div>
-      <Segmented
-        full
-        value={theme}
-        onChange={(t) => {
-          setTheme(t);
-          saveTheme(t);
-        }}
-        options={[
-          { value: "system", label: "跟隨系統" },
-          { value: "light", label: "淺色" },
-          { value: "dark", label: "深色" },
-        ]}
-      />
-      <p className="muted hint">只套用在這台裝置上。</p>
-
-      <div className="section-title">帳號</div>
-      <div className="card list">
-        <div className="list-row">
-          <RowBadge icon={<IconUser />} />
-          <span className="grow">登入身分</span>
-          <span className="value ellipsis">{session.email}</span>
+      <div className="card theme-card">
+        <SettingRow icon={<IconTheme />} tone="purple" title="主題" sub="只套用在這台裝置" />
+        <div className="theme-picker">
+          <Segmented
+            full
+            value={theme}
+            onChange={(t) => {
+              setTheme(t);
+              saveTheme(t);
+            }}
+            options={[
+              { value: "system", label: "跟隨系統" },
+              { value: "light", label: "淺色" },
+              { value: "dark", label: "深色" },
+            ]}
+          />
         </div>
-        {DRIVE_MODE && (
-          <button className="list-row" onClick={onLogout}>
-            <RowBadge icon={<IconUser />} />
-            <span className="grow">登出</span>
-            <span className="chev">›</span>
-          </button>
-        )}
       </div>
+
       {DRIVE_MODE && (
-        <p className="muted hint">
+        <>
+          <div className="section-title">帳號</div>
+          <div className="card list">
+            <SettingRow icon={<IconLogout />} tone="red" title="登出" danger onClick={onLogout} />
+          </div>
+        </>
+      )}
+
+      {DRIVE_MODE && (
+        <footer className="settings-footer">
           <a href="/privacy">隱私權政策</a>
-        </p>
+        </footer>
       )}
     </div>
   );
 }
 
-function RowBadge({ icon }: { icon: ReactNode }) {
-  return (
-    <span className="row-badge" aria-hidden>
-      {icon}
-    </span>
+type Tone = "blue" | "green" | "teal" | "orange" | "yellow" | "pink" | "purple" | "red";
+
+/** 設定清單的一列：左邊彩色圓章，右邊預設是「›」；有 onClick 是按鈕、有 href 是連結 */
+function SettingRow({
+  icon,
+  tone,
+  title,
+  sub,
+  value,
+  right,
+  onClick,
+  href,
+  disabled,
+  danger,
+}: {
+  icon: ReactNode;
+  tone: Tone;
+  title: string;
+  sub?: string;
+  value?: number;
+  right?: ReactNode;
+  onClick?: () => void;
+  href?: string;
+  disabled?: boolean;
+  danger?: boolean;
+}) {
+  const body = (
+    <>
+      <span className="row-badge" data-tone={tone} aria-hidden>
+        {icon}
+      </span>
+      <div className="grow">
+        <div className={danger ? "row-title danger-text" : "row-title"}>{title}</div>
+        {sub && <div className="sub ellipsis">{sub}</div>}
+      </div>
+      {value !== undefined && <span className="value">{value}</span>}
+      {right ?? ((onClick || href) && !danger && <span className="chev">›</span>)}
+    </>
   );
+  if (href) {
+    return (
+      <a className="list-row" href={href} target="_blank" rel="noreferrer">
+        {body}
+      </a>
+    );
+  }
+  if (onClick) {
+    return (
+      <button className="list-row" disabled={disabled} onClick={onClick}>
+        {body}
+      </button>
+    );
+  }
+  return <div className="list-row">{body}</div>;
+}
+
+/** 個人卡片下方的同步狀態：一個色點 + 一行標題 + 一行說明 */
+function syncStatus(
+  state: ReturnType<typeof useSyncState>,
+  pending: number,
+  lastSyncAt: number | null | undefined,
+): { tone: "ok" | "pending" | "busy" | "bad" | "idle"; title: string; detail: string } {
+  const last = lastSyncAt ? `上次同步：${relativeTime(lastSyncAt)}` : "尚未同步";
+  switch (state.kind) {
+    case "syncing":
+      return { tone: "busy", title: "同步中…", detail: last };
+    case "offline":
+      return { tone: "idle", title: "目前離線", detail: "有網路時會自動同步" };
+    case "auth":
+      return { tone: "bad", title: "登入已過期", detail: "重新登入後就會繼續同步" };
+    case "error":
+      return { tone: "bad", title: "同步失敗", detail: state.message };
+    default:
+      return pending > 0
+        ? { tone: "pending", title: `${pending} 筆還沒同步`, detail: last }
+        : { tone: "ok", title: "所有資料都已在雲端", detail: last };
+  }
 }
