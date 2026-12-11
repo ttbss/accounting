@@ -1930,6 +1930,11 @@ select.input {
   --tint-red: #3a1a1e;
 }
 
+/* 設定分頁沒有右下角的「＋」，底部只要留分頁列的空間 */
+.page.settings {
+  padding-bottom: calc(var(--tabbar-space) + var(--sp-5));
+}
+
 .settings .list-row {
   min-height: 60px;
 }
@@ -2092,7 +2097,7 @@ a.list-row:active {
   text-align: center;
   font-size: var(--fs-xs);
   color: var(--muted);
-  margin: var(--sp-6) 0 var(--sp-2);
+  margin: var(--sp-5) 0 0;
 }
 .settings-footer a {
   color: var(--text-2);
