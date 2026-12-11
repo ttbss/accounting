@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { type ChangeEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { api, AuthExpiredError, OfflineError, relogin } from "../lib/api";
 import { exportCsv } from "../lib/csv";
 import { usePendingCount } from "../lib/data";
@@ -6,11 +6,13 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { clearLocalData, getMeta, type Session } from "../lib/db";
 import { logout } from "../lib/drive";
 import { driveFolderUrl } from "../lib/driveSync";
+import { applyImport, exportLedgerFile, prepareImport } from "../lib/ledgerFile";
+import { ImportError } from "../lib/migrate";
 import { DRIVE_MODE } from "../lib/mode";
 import { relativeTime } from "../lib/format";
 import { syncNow } from "../lib/sync";
 import { loadTheme, saveTheme, type ThemePref } from "../lib/theme";
-import { IconCloud, IconDownload, IconStore, IconSync, IconTag, IconUser, IconWallet } from "./icons";
+import { IconCloud, IconDownload, IconStore, IconSync, IconTag, IconUpload, IconUser, IconWallet } from "./icons";
 import { Segmented, toast, useLastSyncAt, useSyncState, useTick } from "./ui";
 
 export function SettingsPage({ session, onOpen }: { session: Session; onOpen: (p: "categories" | "accounts" | "merchants") => void }) {
@@ -67,6 +69,42 @@ export function SettingsPage({ session, onOpen }: { session: Session; onOpen: (p
   async function onExport() {
     const { count } = await exportCsv(session.ledgerId);
     toast(`已匯出 ${count} 筆`);
+  }
+
+  async function onExportAll() {
+    try {
+      const { count } = await exportLedgerFile(session.ledgerId);
+      toast(`已匯出 ${count} 筆記帳和所有設定`);
+    } catch (err) {
+      toast(`匯出失敗：${err instanceof Error ? err.message : err}`);
+    }
+  }
+
+  const importInput = useRef<HTMLInputElement>(null);
+  const [importing, setImporting] = useState(false);
+
+  async function onImportFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // 同一個檔案可以再選一次
+    if (!file) return;
+    setImporting(true);
+    try {
+      const { plan, skipped } = await prepareImport(file);
+      const lines = [`要匯入「${plan.ledger.name}」：${plan.importedCount} 筆記帳，以及分類、帳戶和店家。`];
+      if (plan.reimport) lines.push("這本帳本之前匯入過，只會更新檔案裡比較新的資料。");
+      else if (plan.movedCount > 0)
+        lines.push(`目前帳本裡的 ${plan.movedCount} 筆記帳會一起搬進去（同名的分類、帳戶、店家會合併）。`);
+      else lines.push("目前的空白帳本會被取代。");
+      if (skipped > 0) lines.push(`有 ${skipped} 筆格式不對，會略過。`);
+      if (!window.confirm(`${lines.join("\n")}\n\n確定要匯入嗎？`)) return;
+      await applyImport(plan);
+      toast("匯入完成，正在上傳到雲端硬碟");
+      void syncNow();
+    } catch (err) {
+      toast(err instanceof ImportError ? err.message : `匯入失敗：${err instanceof Error ? err.message : err}`);
+    } finally {
+      setImporting(false);
+    }
   }
 
   let syncText = lastSyncAt ? `上次同步：${relativeTime(lastSyncAt)}` : "尚未同步";
@@ -138,7 +176,29 @@ export function SettingsPage({ session, onOpen }: { session: Session; onOpen: (p
           </div>
           <span className="chev">›</span>
         </button>
+        {DRIVE_MODE ? (
+          <button className="list-row" disabled={importing} onClick={() => importInput.current?.click()}>
+            <RowBadge icon={<IconUpload />} />
+            <div className="grow">
+              <div>{importing ? "匯入中…" : "從原本的版本匯入"}</div>
+              <div className="sub">選「匯出全部資料」的檔案，或 Cloudflare 的備份檔（.json.gz）</div>
+            </div>
+            <span className="chev">›</span>
+          </button>
+        ) : (
+          <button className="list-row" onClick={onExportAll}>
+            <RowBadge icon={<IconDownload />} />
+            <div className="grow">
+              <div>匯出全部資料</div>
+              <div className="sub">記帳、分類、帳戶和店家（JSON），可以搬到雲端硬碟版</div>
+            </div>
+            <span className="chev">›</span>
+          </button>
+        )}
       </div>
+      {DRIVE_MODE && (
+        <input ref={importInput} type="file" accept=".json,.gz,application/json,application/gzip" hidden onChange={onImportFile} />
+      )}
 
       <div className="section-title">管理</div>
       <div className="card list">

@@ -98,12 +98,21 @@ Cloudflare 只放網頁和一個換 token 的小服務，不存任何帳務資�
    `APP_ORIGIN=http://localhost:5173`。
 3. `npm run dev:drive`，打開 http://localhost:5173 。
 
+### 從原本的版本搬資料過來
+
+雲端硬碟版「設定 → 從原本的版本匯入」，選下面任一個檔案（`migrate.ts`、`ledgerFile.ts`）：
+
+- 原本版本「設定 → 匯出全部資料」存下的 JSON 檔（正式站要先部署有這個按鈕的版本）
+- Cloudflare 後台 R2 `accounting-backups` 裡的 `daily/*.json.gz`（不用重新部署；整個資料庫的備份，會用登入的 email 挑出你的帳本）
+
+雲端硬碟版原本的帳本會被取代：已經記的帳會搬進匯入的帳本，同名的分類、帳戶、店家會合併。
+同一個檔案（或之後更新的檔案）可以重複匯入，不會重複，只會更新比較新的資料。
+
 ### 還沒做
 
 - 正式部署（另一個 Worker / 網址、不能放在 Cloudflare Access 後面；OAuth 要發布成「正式版」，
   測試模式最多 100 人，而且 refresh token 7 天就過期）
 - 和家人共用（要用 Google Picker 讓對方選取共用的資料夾）
-- 從原本的 Cloudflare 版搬資料過來
 
 ## 之後的功能
 

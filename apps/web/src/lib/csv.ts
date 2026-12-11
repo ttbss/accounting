@@ -39,14 +39,18 @@ export async function exportCsv(ledgerId: string): Promise<{ count: number }> {
   const header = ["日期", "時間", "類型", "金額", "分類", "子分類", "帳戶", "轉入帳戶", "手續費", "店家", "備註"];
   const csv = [header, ...rows].map((r) => r.map(escapeCell).join(",")).join("\r\n");
   const file = new File(["﻿" + csv], `記帳-${todayStr()}.csv`, { type: "text/csv;charset=utf-8" });
+  await shareOrDownload(file);
+  return { count: rows.length };
+}
 
-  // 手機上優先用系統分享（可以直接存到檔案、傳給自己）；不支援就直接下載
+/** 手機上優先用系統分享（可以直接存到檔案、傳給自己）；不支援就直接下載 */
+export async function shareOrDownload(file: File): Promise<void> {
   if (navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file], title: file.name });
-      return { count: rows.length };
+      return;
     } catch (err) {
-      if (err instanceof DOMException && err.name === "AbortError") return { count: rows.length };
+      if (err instanceof DOMException && err.name === "AbortError") return;
     }
   }
   const url = URL.createObjectURL(file);
@@ -55,7 +59,6 @@ export async function exportCsv(ledgerId: string): Promise<{ count: number }> {
   a.download = file.name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  return { count: rows.length };
 }
 
 function escapeCell(value: string): string {

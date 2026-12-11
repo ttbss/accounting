@@ -73,6 +73,12 @@ export const IconDownload = () => (
   </Svg>
 );
 
+export const IconUpload = () => (
+  <Svg size={20}>
+    <path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 19h14" />
+  </Svg>
+);
+
 export const IconTag = () => (
   <Svg size={20}>
     <path d="M3 12V4h8l9 9-8 8z" />
