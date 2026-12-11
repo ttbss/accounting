@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>隱私權政策 - 記帳本</title>
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f3f6fb;
+        --card: #fff;
+        --text: #1d2433;
+        --muted: #5b6475;
+        --accent: #3b5bdb;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #10141c;
+          --card: #1a202b;
+          --text: #e6e9ef;
+          --muted: #9aa3b2;
+          --accent: #8ea6ff;
+        }
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font: 16px/1.7 system-ui, -apple-system, "Segoe UI", "Noto Sans TC", "PingFang TC", sans-serif;
+      }
+      main {
+        max-width: 680px;
+        margin: 0 auto;
+        padding: 32px 20px 48px;
+      }
+      article {
+        background: var(--card);
+        border-radius: 16px;
+        padding: 24px 22px;
+      }
+      h1 {
+        font-size: 1.5rem;
+        margin: 0 0 4px;
+      }
+      h2 {
+        font-size: 1.1rem;
+        margin: 28px 0 8px;
+      }
+      p,
+      li {
+        margin: 6px 0;
+      }
+      .muted {
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      a {
+        color: var(--accent);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <article>
+        <h1>隱私權政策</h1>
+        <p class="muted">記帳本（雲端硬碟版）・最後更新：2026 年 12 月 11 日</p>
+
+        <p>記帳本是一個個人記帳的網頁 App。你的記帳資料只存在你自己的 Google 雲端硬碟和你的裝置上，我們的伺服器不保存任何記帳資料。</p>
+
+        <h2>我們向 Google 取得哪些資料</h2>
+        <ul>
+          <li><b>你的 Google 帳號 email 和帳號識別碼</b>：用來顯示登入身分，以及在你換帳號時清掉前一個帳號留在裝置上的資料。</li>
+          <li>
+            <b>Google 雲端硬碟中「由記帳本建立的檔案」</b>（<code>drive.file</code> 權限）：App 在你的雲端硬碟建立「記帳本」資料夾，並在裡面讀寫你的記帳資料檔。這個權限只能存取 App
+            自己建立的檔案，看不到你雲端硬碟裡的其他任何檔案。
+          </li>
+        </ul>
+
+        <h2>資料存在哪裡</h2>
+        <ul>
+          <li><b>你的 Google 雲端硬碟</b>：所有記帳資料（記帳紀錄、分類、帳戶、店家），每台裝置一個檔案。你可以隨時在雲端硬碟裡查看、下載或刪除。</li>
+          <li><b>你的裝置</b>：瀏覽器裡保存一份資料，讓 App 離線也能使用。在 App 裡登出會清除這份資料。</li>
+          <li>
+            <b>你的瀏覽器 cookie</b>：登入後，Google 發給 App 的授權憑證（refresh token）會加密後存在你瀏覽器的 cookie 裡。伺服器只在你使用 App
+            時用它向 Google 換取短期的存取權杖，不會另外保存。
+          </li>
+        </ul>
+
+        <h2>我們不做的事</h2>
+        <ul>
+          <li>不在伺服器上保存你的記帳資料或任何 Google 使用者資料。</li>
+          <li>不出售、不分享你的資料給任何第三方，也不用於廣告。</li>
+          <li>不使用你的資料訓練任何人工智慧或機器學習模型。</li>
+        </ul>
+        <p>
+          記帳本對 Google API 取得之資料的使用與轉移，遵守
+          <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noreferrer">Google API 服務使用者資料政策</a>，包括其中的「有限使用」規定。
+        </p>
+
+        <h2>主機服務</h2>
+        <p>網頁和登入服務架設在 Cloudflare Workers 上。Cloudflare 可能會依其政策保留一般的連線紀錄（例如 IP 位址、請求時間），這些紀錄不包含你的記帳資料。</p>
+
+        <h2>撤銷授權與刪除資料</h2>
+        <ul>
+          <li>在 App 的「設定 → 登出」可以登出，並撤銷 App 的 Google 授權、清除裝置上的資料。</li>
+          <li>也可以到 <a href="https://myaccount.google.com/connections" target="_blank" rel="noreferrer">Google 帳戶的「第三方連結」</a> 移除記帳本的存取權。</li>
+          <li>要刪除所有記帳資料，刪除你雲端硬碟裡的「記帳本」資料夾即可。</li>
+        </ul>
+
+        <h2>聯絡我們</h2>
+        <p>
+          有任何問題，請到 <a href="https://github.com/ttbss/accounting/issues" target="_blank" rel="noreferrer">GitHub</a> 回報，或寄信到 Google
+          登入畫面上顯示的開發人員聯絡信箱。
+        </p>
+
+        <p class="muted"><a href="/">← 回到記帳本</a></p>
+      </article>
+    </main>
+  </body>
+</html>

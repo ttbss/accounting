@@ -53,6 +53,9 @@ function FirstRun() {
           <button className="btn primary" onClick={relogin}>
             用 Google 登入
           </button>
+          <a className="muted" href="/privacy">
+            隱私權政策
+          </a>
         </>
       ) : state.kind === "auth" ? (
         <>

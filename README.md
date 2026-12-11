@@ -108,10 +108,31 @@ Cloudflare 只放網頁和一個換 token 的小服務，不存任何帳務資�
 雲端硬碟版原本的帳本會被取代：已經記的帳會搬進匯入的帳本，同名的分類、帳戶、店家會合併。
 同一個檔案（或之後更新的檔案）可以重複匯入，不會重複，只會更新比較新的資料。
 
+### 正式部署
+
+雲端硬碟版是另一個 Worker：`accounting-drive`（`wrangler.jsonc` 的 `env.drive`），網址
+https://accounting-drive.accounting-api.workers.dev 。只提供網頁、`/privacy` 和 `/auth/google/*`，
+不綁 D1／R2、沒有備份排程（沒有 D1 時 `/api/*` 一律 404），**不能**放在 Cloudflare Access 後面。
+
+1. Google Cloud Console（和本機開發同一個專案）：
+   - 另建一個 OAuth 用戶端（網頁應用程式），重新導向 URI 填
+     `https://accounting-drive.accounting-api.workers.dev/auth/google/callback`
+   - 品牌頁：首頁 `https://accounting-drive.accounting-api.workers.dev/`、
+     隱私權政策 `https://accounting-drive.accounting-api.workers.dev/privacy`、已授權網域 `accounting-api.workers.dev`
+   - 目標對象：發布成「正式版」（只用非敏感範圍，不需要審查）
+2. `npm run deploy:drive`（打包到 `apps/web/dist-drive` 再部署）
+3. 設定機密值（在 `apps/api` 裡執行；`SESSION_SECRET` 用新的亂數，換掉會讓所有人登出）：
+   ```
+   npx wrangler secret put GOOGLE_CLIENT_ID --env drive
+   npx wrangler secret put GOOGLE_CLIENT_SECRET --env drive
+   npx wrangler secret put SESSION_SECRET --env drive
+   ```
+4. 用無痕視窗打開網址，應該看到「用 Google 登入」（看到 Cloudflare 的登入頁就是被 Access 擋到了）。
+
+本機想先看打包後的樣子：`npm run build:drive -w apps/web`，再 `npx wrangler dev --env drive --port 8788 --cwd apps/api`。
+
 ### 還沒做
 
-- 正式部署（另一個 Worker / 網址、不能放在 Cloudflare Access 後面；OAuth 要發布成「正式版」，
-  測試模式最多 100 人，而且 refresh token 7 天就過期）
 - 和家人共用（要用 Google Picker 讓對方選取共用的資料夾）
 
 ## 之後的功能

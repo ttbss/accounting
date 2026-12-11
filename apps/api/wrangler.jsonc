@@ -44,5 +44,30 @@
 
   "observability": {
     "enabled": true
+  },
+
+  // ── 雲端硬碟版：另一個 Worker（accounting-drive），`npm run deploy:drive` 部署 ──
+  // 只提供網頁和 /auth/google/*（換 Google token），不用 D1、R2，也沒有備份排程。
+  // 不能放在 Cloudflare Access 後面。機密值用 `wrangler secret put <名稱> --env drive` 設定：
+  // GOOGLE_CLIENT_ID、GOOGLE_CLIENT_SECRET、SESSION_SECRET
+  "env": {
+    "drive": {
+      "name": "accounting-drive",
+      "assets": {
+        "directory": "../web/dist-drive",
+        "binding": "ASSETS",
+        "not_found_handling": "single-page-application",
+        "run_worker_first": ["/api/*", "/auth/*"]
+      },
+      // 排程會被繼承，要明確清掉（這裡沒有資料庫可以備份）
+      "triggers": {
+        "crons": []
+      },
+      "vars": {
+        "APP_ORIGIN": "https://accounting-drive.accounting-api.workers.dev"
+      },
+      "workers_dev": true,
+      "preview_urls": false
+    }
   }
 }

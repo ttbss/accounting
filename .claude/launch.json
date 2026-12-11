@@ -12,6 +12,12 @@
       "runtimeExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
       "runtimeArgs": ["run", "dev:drive"],
       "port": 5173
+    },
+    {
+      "name": "drive-built",
+      "runtimeExecutable": "C:\\Program Files\\nodejs\\npx.cmd",
+      "runtimeArgs": ["wrangler", "dev", "--env", "drive", "--port", "8788", "--cwd", "apps/api"],
+      "port": 8788
     }
   ]
 }

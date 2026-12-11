@@ -12,7 +12,8 @@
     "build": "npm run build -w apps/web",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "db:migrate:local": "npm run db:migrate:local -w apps/api",
-    "deploy": "npm run build && npm run deploy -w apps/api"
+    "deploy": "npm run build && npm run deploy -w apps/api",
+    "deploy:drive": "npm run build:drive -w apps/web && npm run deploy:drive -w apps/api"
   },
   "devDependencies": {
     "concurrently": "^10.0.7",

@@ -9,6 +9,16 @@ import { HttpError, pull, push } from "./sync";
 
 const app = new Hono<HonoEnv>().basePath("/api");
 
+function hasDatabase(env: AppEnv): boolean {
+  return (env as Partial<AppEnv>).DB !== undefined;
+}
+
+// 雲端硬碟版的 Worker（env.drive）沒有綁 D1：沒有後端 API
+app.use("*", async (c, next) => {
+  if (!hasDatabase(c.env)) return c.json({ error: "not found" }, 404);
+  await next();
+});
+
 // 所有 /api 都要登入
 app.use("*", async (c, next) => {
   const email = await getVerifiedEmail(c.req.raw, c.env);
@@ -67,6 +77,7 @@ export default {
   fetch: (req, env, ctx) =>
     new URL(req.url).pathname.startsWith("/auth/") ? googleAuth.fetch(req, env, ctx) : app.fetch(req, env, ctx),
   async scheduled(_controller, env, ctx) {
+    if (!hasDatabase(env)) return;
     ctx.waitUntil(
       runBackup(env).then((r) =>
         console.log(`備份完成 ${r.key}：${r.rows} 筆、${r.bytes} bytes，刪除舊備份 ${r.deleted.length} 份`),

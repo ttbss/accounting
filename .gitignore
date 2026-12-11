@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-drive/
 .wrangler/
 *.log
 .DS_Store

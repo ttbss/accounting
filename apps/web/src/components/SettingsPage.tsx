@@ -250,6 +250,11 @@ export function SettingsPage({ session, onOpen }: { session: Session; onOpen: (p
           </button>
         )}
       </div>
+      {DRIVE_MODE && (
+        <p className="muted hint">
+          <a href="/privacy">隱私權政策</a>
+        </p>
+      )}
     </div>
   );
 }
