@@ -1,6 +1,6 @@
 import { type KeyboardEvent, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { type MerchantInfo, type NoteInfo, TRANSFER_NOTES } from "../lib/data";
+import type { MerchantInfo, NoteInfo } from "../lib/data";
 import { useBackLayer } from "../lib/back";
 import { toDateStr, todayStr } from "../lib/format";
 
@@ -251,29 +251,31 @@ export function MerchantPicker({
 }
 
 /**
- * 選備註：先列這個（子）分類用過的備註（記帳日期最近的在上面），其他用過的備註接在後面。
+ * 選備註：先列表單上選的店家用過的備註（記帳日期最近的在上面），其他用過的備註接在後面。
+ * 沒選店家時直接列全部用過的備註。
  * 打開時輸入框帶著目前的備註，可以直接修改。
  */
 export function NotePicker({
   notes,
-  categoryId,
-  categoryLabel,
+  merchantId,
+  merchantLabel,
   transfer,
   current,
   onPick,
   onClose,
 }: {
   notes: NoteInfo;
-  categoryId: string | null;
-  categoryLabel?: string;
+  /** 表單上選的店家（還沒建立的新店家是 null） */
+  merchantId: string | null;
+  merchantLabel?: string;
   /** 轉帳：列轉帳用過的備註 */
   transfer: boolean;
   current: string;
   onPick: (note: string) => void;
   onClose: () => void;
 }) {
-  const key = transfer ? TRANSFER_NOTES : categoryId;
-  const recent: Option[] = (key ? (notes.byCategory.get(key) ?? []) : []).map((n) => ({ text: n.note, date: n.date }));
+  const used = transfer ? notes.transfer : merchantId ? (notes.byMerchant.get(merchantId) ?? []) : [];
+  const recent: Option[] = used.map((n) => ({ text: n.note, date: n.date }));
   const recentSet = new Set(recent.map((o) => o.text));
   const others: Option[] = notes.all.filter((n) => !recentSet.has(n.note)).map((n) => ({ text: n.note, date: n.date }));
   return (
@@ -282,7 +284,7 @@ export function NotePicker({
       noun="備註"
       groups={[
         {
-          label: transfer ? "轉帳用過" : categoryLabel ? `在「${categoryLabel}」用過` : "這個分類用過",
+          label: transfer ? "轉帳用過" : merchantLabel ? `在「${merchantLabel}」用過` : "這個店家用過",
           options: recent,
         },
         { label: "其他備註", soloLabel: "用過的備註", options: others },

@@ -314,9 +314,6 @@ function remember<K>(map: Map<K, Use>, key: K, use: Use): void {
 const byLatest = <K>(map: Map<K, Use>): [K, Use][] =>
   [...map].sort((a, b) => (later(a[1], b[1]) ? -1 : later(b[1], a[1]) ? 1 : 0));
 
-/** 轉帳沒有分類，備註歸在這個 key 底下 */
-export const TRANSFER_NOTES = "transfer";
-
 export interface NoteUse {
   note: string;
   /** 最後一次記帳的日期 */
@@ -324,8 +321,10 @@ export interface NoteUse {
 }
 
 export interface NoteInfo {
-  /** 分類 id（轉帳是 TRANSFER_NOTES）→ 在這個分類用過的備註，記帳日期最近的在前面 */
-  byCategory: Map<string, NoteUse[]>;
+  /** 店家 id → 在這個店家用過的備註，記帳日期最近的在前面 */
+  byMerchant: Map<string, NoteUse[]>;
+  /** 轉帳（沒有店家）用過的備註，記帳日期最近的在前面 */
+  transfer: NoteUse[];
   /** 全部用過的備註，記帳日期最近的在前面 */
   all: NoteUse[];
 }
@@ -335,21 +334,24 @@ export function useNotes(ledgerId: string): NoteInfo | undefined {
   return useLiveQuery(async () => {
     const rows = await db.transactions.where("ledger_id").equals(ledgerId).toArray();
     const all = new Map<string, Use>();
-    const inCategory = new Map<string, Map<string, Use>>();
+    const transfer = new Map<string, Use>();
+    const atMerchant = new Map<string, Map<string, Use>>();
     for (const t of rows) {
       const note = t.note.trim();
       if (t.deleted_at !== null || !note) continue;
       const use = useOf(t);
       remember(all, note, use);
-      const cat = t.kind === "transfer" ? TRANSFER_NOTES : t.category_id;
-      if (!cat) continue;
-      const used = inCategory.get(cat) ?? new Map<string, Use>();
-      remember(used, note, use);
-      inCategory.set(cat, used);
+      if (t.kind === "transfer") remember(transfer, note, use);
+      else if (t.merchant_id) {
+        const used = atMerchant.get(t.merchant_id) ?? new Map<string, Use>();
+        remember(used, note, use);
+        atMerchant.set(t.merchant_id, used);
+      }
     }
     const toList = (m: Map<string, Use>) => byLatest(m).map(([note, u]) => ({ note, date: u.date }));
     return {
-      byCategory: new Map([...inCategory].map(([cat, used]) => [cat, toList(used)])),
+      byMerchant: new Map([...atMerchant].map(([id, used]) => [id, toList(used)])),
+      transfer: toList(transfer),
       all: toList(all),
     };
   }, [ledgerId]);

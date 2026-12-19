@@ -70,10 +70,14 @@ export function TransactionSheet({
   );
   const merchants = useMerchants(ledgerId);
   const typedMerchant = merchant.trim();
+  /** 表單上的店家名稱對應到的店家 id：這筆原本的店家（就算已被刪除），或清單裡同名的 */
+  const merchantId = !typedMerchant || !merchants
+    ? null
+    : editing?.merchant_id && merchants.byId.get(editing.merchant_id)?.name === typedMerchant
+      ? editing.merchant_id
+      : (merchants.list.find((m) => m.name === typedMerchant)?.id ?? null);
   /** 選的是清單裡還沒有的店家（存檔時才會新增） */
-  const newMerchant =
-    !!typedMerchant && !!merchants && !merchants.list.some((m) => m.name === typedMerchant) &&
-    !(editing?.merchant_id && merchants.byId.get(editing.merchant_id)?.name === typedMerchant);
+  const newMerchant = !!typedMerchant && !!merchants && !merchantId;
 
   // 編輯時：店家清單載入後填入這筆的店家名稱
   const [merchantLoaded, setMerchantLoaded] = useState(false);
@@ -350,8 +354,8 @@ export function TransactionSheet({
           {pickingNote && notes && (
             <NotePicker
               notes={notes}
-              categoryId={categoryId}
-              categoryLabel={selected?.name}
+              merchantId={merchantId}
+              merchantLabel={typedMerchant}
               transfer={isTransfer}
               current={note}
               onPick={(n) => {
