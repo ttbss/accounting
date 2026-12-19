@@ -1190,38 +1190,6 @@ select.input {
   color: var(--accent);
 }
 
-/* 備註建議：橫向捲動，最近用過的在最左邊 */
-.suggest-row {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  margin: -6px 0 var(--sp-4);
-  padding-bottom: 2px;
-  scrollbar-width: none;
-}
-
-.suggest-row::-webkit-scrollbar {
-  display: none;
-}
-
-.suggest {
-  flex: none;
-  max-width: 14em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  border: 0;
-  border-radius: var(--r-pill);
-  background: var(--surface-2);
-  color: var(--text);
-  padding: 7px var(--sp-3);
-  font-size: var(--fs-sm);
-}
-
-.suggest:active {
-  background: var(--accent-soft);
-}
-
 .chip:disabled {
   opacity: 0.4;
 }
@@ -1487,21 +1455,21 @@ select.input {
   font-weight: var(--fw-bold);
 }
 
-/* ── 店家 ─────────────────── */
+/* ── 店家、備註：點了跳出選擇對話框 ─────────────────── */
 
-.merchant-input {
+.picker-input {
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
-.merchant-input .input {
+.picker-input .input {
   flex: 1;
   min-width: 0;
 }
 
 /* 看起來像輸入框，點了打開選店家的對話框 */
-.merchant-field {
+.picker-field {
   text-align: left;
   color: var(--text);
   white-space: nowrap;
@@ -1509,7 +1477,7 @@ select.input {
   text-overflow: ellipsis;
 }
 
-.merchant-field.placeholder {
+.picker-field.placeholder {
   color: var(--muted);
 }
 
@@ -1553,11 +1521,11 @@ select.input {
   }
 }
 
-.merchant-dialog > .input {
+.picker-dialog > .input {
   flex: none;
 }
 
-.merchant-list {
+.picker-list {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -1568,7 +1536,7 @@ select.input {
   background: var(--surface);
 }
 
-.merchant-option {
+.picker-option {
   display: flex;
   align-items: center;
   gap: var(--sp-2);
@@ -1582,21 +1550,21 @@ select.input {
   color: var(--text);
 }
 
-.merchant-option + .merchant-option {
+.picker-option + .picker-option {
   border-top: 1px solid var(--line);
 }
 
-.merchant-option:active,
-.merchant-option[aria-selected="true"] {
+.picker-option:active,
+.picker-option[aria-selected="true"] {
   background: var(--accent-soft);
 }
 
 /* 按 Enter 會選的那一個 */
-.merchant-option[data-active] {
+.picker-option[data-active] {
   box-shadow: inset 3px 0 0 var(--accent);
 }
 
-.merchant-option-name {
+.picker-option-text {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -1604,19 +1572,19 @@ select.input {
   white-space: nowrap;
 }
 
-.merchant-option-date {
+.picker-option-date {
   flex: none;
   font-size: var(--fs-sm);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
-.merchant-create {
+.picker-create {
   color: var(--accent);
   font-weight: var(--fw-semibold);
 }
 
-.merchant-create-plus {
+.picker-create-plus {
   flex: none;
   display: grid;
   place-items: center;
@@ -1627,7 +1595,7 @@ select.input {
   font-size: var(--fs-sm);
 }
 
-.merchant-group {
+.picker-group {
   padding: var(--sp-3) 10px var(--sp-1);
   font-size: var(--fs-xs);
   font-weight: var(--fw-semibold);
@@ -1635,15 +1603,15 @@ select.input {
   letter-spacing: 0.5px;
 }
 
-.merchant-group:first-child {
+.picker-group:first-child {
   padding-top: var(--sp-1);
 }
 
-.merchant-group + .merchant-option {
+.picker-group + .picker-option {
   border-top: 0;
 }
 
-.merchant-empty {
+.picker-empty {
   padding: 10px;
 }
 

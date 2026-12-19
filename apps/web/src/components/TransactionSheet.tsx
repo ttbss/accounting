@@ -8,11 +8,11 @@ import {
   useAccounts,
   useCategories,
   useMerchants,
-  useNoteSuggestions,
+  useNotes,
 } from "../lib/data";
 import { getMeta, setMeta } from "../lib/db";
 import { amountToInput, formatMoney, parseAmount, parseBalance, nowTimeStr, todayStr } from "../lib/format";
-import { MerchantPicker } from "./MerchantPicker";
+import { MerchantPicker, NotePicker } from "./Pickers";
 import { Segmented, Sheet, toast } from "./ui";
 
 export function TransactionSheet({
@@ -50,6 +50,8 @@ export function TransactionSheet({
   // 新的一筆預設現在時間；舊紀錄沒有時間就留空
   const [time, setTime] = useState(editing ? (editing.time ?? "") : nowTimeStr());
   const [note, setNote] = useState(editing?.note ?? "");
+  /** 選備註的對話框開著 */
+  const [pickingNote, setPickingNote] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -83,10 +85,8 @@ export function TransactionSheet({
 
   const accountName = (id: string | null) => accounts?.find((a) => a.id === id)?.name ?? "";
 
-  // 這個分類以前記過的備註，最近用過的在前面；輸入時只留包含輸入文字的
-  const allSuggestions = useNoteSuggestions(ledgerId, categoryId) ?? [];
-  const typed = note.trim();
-  const suggestions = allSuggestions.filter((s) => s !== typed && (!typed || s.includes(typed))).slice(0, 20);
+  const notes = useNotes(ledgerId);
+  const typedNote = note.trim();
 
   // 新增時，帳戶預設用上次選的
   useEffect(() => {
@@ -296,10 +296,10 @@ export function TransactionSheet({
         {!isTransfer && (
           <div className="field">
             <span className="label">店家（選填）</span>
-            <div className="merchant-input">
+            <div className="picker-input">
               <button
                 type="button"
-                className={`input merchant-field${typedMerchant ? "" : " placeholder"}`}
+                className={`input picker-field${typedMerchant ? "" : " placeholder"}`}
                 aria-haspopup="dialog"
                 disabled={!merchants}
                 onClick={() => setPicking(true)}
@@ -329,25 +329,39 @@ export function TransactionSheet({
           </div>
         )}
 
-        <label className="field">
+        <div className="field">
           <span className="label">備註</span>
-          <input
-            className="input"
-            maxLength={500}
-            placeholder={isTransfer ? "例如：繳卡費、儲值悠遊卡" : "例如：便當、捷運"}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-          />
-        </label>
-        {suggestions.length > 0 && (
-          <div className="suggest-row" aria-label="以前記過的備註">
-            {suggestions.map((s) => (
-              <button key={s} type="button" className="suggest" onClick={() => setNote(s)}>
-                {s}
+          <div className="picker-input">
+            <button
+              type="button"
+              className={`input picker-field${typedNote ? "" : " placeholder"}`}
+              aria-haspopup="dialog"
+              disabled={!notes}
+              onClick={() => setPickingNote(true)}
+            >
+              {typedNote || (isTransfer ? "例如：繳卡費、儲值悠遊卡" : "例如：便當、捷運")}
+            </button>
+            {typedNote && (
+              <button type="button" className="icon-btn" aria-label="清除備註" onClick={() => setNote("")}>
+                ×
               </button>
-            ))}
+            )}
           </div>
-        )}
+          {pickingNote && notes && (
+            <NotePicker
+              notes={notes}
+              categoryId={categoryId}
+              categoryLabel={selected?.name}
+              transfer={isTransfer}
+              current={note}
+              onPick={(n) => {
+                setNote(n);
+                setPickingNote(false);
+              }}
+              onClose={() => setPickingNote(false)}
+            />
+          )}
+        </div>
 
         {!isTransfer && visibleAccounts.length > 0 && (
           <div className="field">

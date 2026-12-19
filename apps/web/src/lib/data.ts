@@ -297,19 +297,62 @@ export function usePendingCount(): number | undefined {
   });
 }
 
-/** 某個分類用過的備註，最近用過的排最前面（同樣的備註只出現一次） */
-export function useNoteSuggestions(ledgerId: string, categoryId: string | null): string[] | undefined {
+/** 某筆記帳的日期時間（同一天沒填時間的，用最後修改時間分先後） */
+interface Use {
+  date: string;
+  key: string;
+  updated: number;
+}
+const useOf = (t: Transaction): Use => ({ date: t.date, key: `${t.date} ${t.time ?? ""}`, updated: t.updated_at });
+const later = (a: Use, b: Use) => a.key > b.key || (a.key === b.key && a.updated > b.updated);
+/** 記下 key 最後一次用的時間（只留最新的） */
+function remember<K>(map: Map<K, Use>, key: K, use: Use): void {
+  const prev = map.get(key);
+  if (!prev || later(use, prev)) map.set(key, use);
+}
+/** 最近用的在前面 */
+const byLatest = <K>(map: Map<K, Use>): [K, Use][] =>
+  [...map].sort((a, b) => (later(a[1], b[1]) ? -1 : later(b[1], a[1]) ? 1 : 0));
+
+/** 轉帳沒有分類，備註歸在這個 key 底下 */
+export const TRANSFER_NOTES = "transfer";
+
+export interface NoteUse {
+  note: string;
+  /** 最後一次記帳的日期 */
+  date: string;
+}
+
+export interface NoteInfo {
+  /** 分類 id（轉帳是 TRANSFER_NOTES）→ 在這個分類用過的備註，記帳日期最近的在前面 */
+  byCategory: Map<string, NoteUse[]>;
+  /** 全部用過的備註，記帳日期最近的在前面 */
+  all: NoteUse[];
+}
+
+/** 用過的備註（同樣的備註只出現一次） */
+export function useNotes(ledgerId: string): NoteInfo | undefined {
   return useLiveQuery(async () => {
-    if (!categoryId) return [];
-    const rows = await db.transactions.where("[ledger_id+category_id]").equals([ledgerId, categoryId]).toArray();
-    const lastUsed = new Map<string, number>();
+    const rows = await db.transactions.where("ledger_id").equals(ledgerId).toArray();
+    const all = new Map<string, Use>();
+    const inCategory = new Map<string, Map<string, Use>>();
     for (const t of rows) {
       const note = t.note.trim();
       if (t.deleted_at !== null || !note) continue;
-      lastUsed.set(note, Math.max(lastUsed.get(note) ?? 0, t.updated_at));
+      const use = useOf(t);
+      remember(all, note, use);
+      const cat = t.kind === "transfer" ? TRANSFER_NOTES : t.category_id;
+      if (!cat) continue;
+      const used = inCategory.get(cat) ?? new Map<string, Use>();
+      remember(used, note, use);
+      inCategory.set(cat, used);
     }
-    return [...lastUsed.entries()].sort((a, b) => b[1] - a[1]).map(([note]) => note);
-  }, [ledgerId, categoryId]);
+    const toList = (m: Map<string, Use>) => byLatest(m).map(([note, u]) => ({ note, date: u.date }));
+    return {
+      byCategory: new Map([...inCategory].map(([cat, used]) => [cat, toList(used)])),
+      all: toList(all),
+    };
+  }, [ledgerId]);
 }
 
 export interface MerchantStats {
@@ -344,9 +387,7 @@ export function useMerchants(ledgerId: string): MerchantInfo | undefined {
     ]);
     const byId = new Map(merchants.map((m) => [m.id, m as Merchant]));
     const stats = new Map<string, MerchantStats>();
-    /** 分類 → 店家 → 在這個分類最後一次記帳的日期時間（同一天沒填時間的，用最後修改時間分先後） */
-    type Use = { date: string; key: string; updated: number };
-    const later = (a: Use, b: Use) => a.key > b.key || (a.key === b.key && a.updated > b.updated);
+    /** 分類 → 店家 → 在這個分類最後一次記帳的日期時間 */
     const usedInCategory = new Map<string, Map<string, Use>>();
     for (const t of rows) {
       if (t.deleted_at !== null || !t.merchant_id) continue;
@@ -360,9 +401,7 @@ export function useMerchants(ledgerId: string): MerchantInfo | undefined {
       const m = byId.get(t.merchant_id);
       if (t.category_id && m && m.deleted_at === null) {
         const used = usedInCategory.get(t.category_id) ?? new Map<string, Use>();
-        const use: Use = { date: t.date, key: `${t.date} ${t.time ?? ""}`, updated: t.updated_at };
-        const prev = used.get(t.merchant_id);
-        if (!prev || later(use, prev)) used.set(t.merchant_id, use);
+        remember(used, t.merchant_id, useOf(t));
         usedInCategory.set(t.category_id, used);
       }
     }
@@ -373,10 +412,7 @@ export function useMerchants(ledgerId: string): MerchantInfo | undefined {
           (stats.get(b.id)?.lastUsed ?? 0) - (stats.get(a.id)?.lastUsed ?? 0) || b.created_at - a.created_at,
       );
     const byCategory = new Map(
-      [...usedInCategory].map(([cat, used]) => [
-        cat,
-        [...used].sort((a, b) => (later(a[1], b[1]) ? -1 : later(b[1], a[1]) ? 1 : 0)).map(([id]) => id),
-      ]),
+      [...usedInCategory].map(([cat, used]) => [cat, byLatest(used).map(([id]) => id)]),
     );
     const lastDateInCategory = new Map(
       [...usedInCategory].map(([cat, used]) => [cat, new Map([...used].map(([id, u]) => [id, u.date]))]),
